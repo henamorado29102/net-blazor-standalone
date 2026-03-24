@@ -1,0 +1,104 @@
+@page "/"
+@inject HttpClient Http
+@inject NavigationManager Nav
+
+<PageTitle>Products</PageTitle>
+
+<h1>Products</h1>
+
+<a class="btn btn-success" href="/product">+ Add Product</a>
+
+@if (products == null)
+{
+    <div class="alert alert-info" style="margin-top:1rem;">Loading products...</div>
+}
+else if (products.Length == 0)
+{
+    <div class="alert alert-info" style="margin-top:1rem;">No products found. Add one to get started.</div>
+}
+else
+{
+    <table>
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Description</th>
+                <th>Price</th>
+                <th>Stock</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var product in products)
+            {
+                <tr>
+                    <td>@product.Name</td>
+                    <td>@product.Description</td>
+                    <td>$@product.Price.ToString("0.00")</td>
+                    <td>@product.Stock</td>
+                    <td>
+                        <a class="btn btn-warning" href="/product/@product.Id">Edit</a>
+                        <button class="btn btn-danger" @onclick="() => DeleteProduct(product.Id)">Delete</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger" style="margin-top:1rem;">@errorMessage</div>
+}
+
+@code {
+    private Product[]? products;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProducts();
+    }
+
+    private async Task LoadProducts()
+    {
+        try
+        {
+            errorMessage = null;
+            products = await Http.GetFromJsonAsync<Product[]>("api/products");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error loading products: {ex.Message}";
+        }
+    }
+
+    private async Task DeleteProduct(int id)
+    {
+        try
+        {
+            var response = await Http.DeleteAsync($"api/products/{id}");
+            if (response.IsSuccessStatusCode)
+            {
+                await LoadProducts();
+            }
+            else
+            {
+                errorMessage = "Failed to delete product.";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error deleting product: {ex.Message}";
+        }
+    }
+
+    public class Product
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public decimal Price { get; set; }
+        public int Stock { get; set; }
+    }
+}

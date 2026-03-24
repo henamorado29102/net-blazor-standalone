@@ -1,0 +1,125 @@
+@page "/product"
+@page "/product/{Id:int}"
+@inject HttpClient Http
+@inject NavigationManager Nav
+
+<PageTitle>@(Id.HasValue ? "Edit Product" : "Add Product")</PageTitle>
+
+<h1>@(Id.HasValue ? "Edit Product" : "Add Product")</h1>
+
+@if (isLoading)
+{
+    <div class="alert alert-info">Loading...</div>
+}
+else
+{
+    <EditForm Model="product" OnValidSubmit="HandleSubmit">
+        <DataAnnotationsValidator />
+
+        <div class="form-group">
+            <label for="name">Name</label>
+            <InputText id="name" @bind-Value="product.Name" />
+        </div>
+
+        <div class="form-group">
+            <label for="description">Description</label>
+            <InputTextArea id="description" @bind-Value="product.Description" rows="3" />
+        </div>
+
+        <div class="form-group">
+            <label for="price">Price</label>
+            <InputNumber id="price" @bind-Value="product.Price" step="0.01" />
+        </div>
+
+        <div class="form-group">
+            <label for="stock">Stock</label>
+            <InputNumber id="stock" @bind-Value="product.Stock" />
+        </div>
+
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="alert alert-danger">@errorMessage</div>
+        }
+
+        <div class="btn-row">
+            <button type="submit" class="btn btn-primary">@(Id.HasValue ? "Update Product" : "Add Product")</button>
+            <button type="button" class="btn btn-secondary" @onclick="Cancel">Cancel</button>
+        </div>
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public int? Id { get; set; }
+
+    private ProductModel product = new();
+    private bool isLoading = false;
+    private string? errorMessage;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Id.HasValue)
+        {
+            isLoading = true;
+            try
+            {
+                var loaded = await Http.GetFromJsonAsync<ProductModel>($"api/products/{Id.Value}");
+                if (loaded != null)
+                    product = loaded;
+            }
+            catch (Exception ex)
+            {
+                errorMessage = $"Error loading product: {ex.Message}";
+            }
+            finally
+            {
+                isLoading = false;
+            }
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        try
+        {
+            errorMessage = null;
+            HttpResponseMessage response;
+
+            if (Id.HasValue)
+            {
+                response = await Http.PutAsJsonAsync($"api/products/{Id.Value}", product);
+            }
+            else
+            {
+                response = await Http.PostAsJsonAsync("api/products", product);
+            }
+
+            if (response.IsSuccessStatusCode)
+            {
+                Nav.NavigateTo("/");
+            }
+            else
+            {
+                errorMessage = $"Error saving product. Status: {response.StatusCode}";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error saving product: {ex.Message}";
+        }
+    }
+
+    private void Cancel()
+    {
+        Nav.NavigateTo("/");
+    }
+
+    public class ProductModel
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public decimal Price { get; set; }
+        public int Stock { get; set; }
+    }
+}
